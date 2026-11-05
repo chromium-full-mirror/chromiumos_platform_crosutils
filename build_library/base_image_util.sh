@@ -361,7 +361,7 @@ create_base_image() {
   # Try to get all of the dirty pages written to disk, so that mount doesn't
   # return EAGAIN.
   info "Syncing ${BUILD_DIR}/${image_name}."
-  sync -f "${BUILD_DIR}/${image_name}"
+  sync "${BUILD_DIR}/${image_name}"
 
   if should_build_image "${CHROMEOS_FACTORY_INSTALL_SHIM_NAME}"; then
     info "Skip creating dev_image.blocks in factory shim environment."
