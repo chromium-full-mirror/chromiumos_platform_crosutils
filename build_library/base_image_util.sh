@@ -413,7 +413,7 @@ create_base_image() {
   info "Generating license credits page. Time:"
   local dir_name="${root_fs_dir}/opt/google/chrome/resources"
   sudo mkdir -p "${dir_name}"
-  local license_path="${dir_name}/about_os_credits.html.gz"
+  local license_path="${dir_name}/about_os_credits.html.br"
   time info_run sudo "${GCLIENT_ROOT}/chromite/licensing/licenses" \
     --board="${BOARD}" \
     --os-version="${CHROMEOS_VERSION_STRING}" \
