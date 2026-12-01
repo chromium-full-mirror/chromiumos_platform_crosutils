@@ -115,7 +115,6 @@ BAD_VAR_PACKAGES = {
     "app-crypt/trousers",
     "app-emulation/containerd",
     "chromeos-base/chromeos-initramfs",
-    "dev-python/django",
     "media-gfx/sane-backends",  # nocheck
     "media-sound/alsa-utils",
     "net-analyzer/netperf",
