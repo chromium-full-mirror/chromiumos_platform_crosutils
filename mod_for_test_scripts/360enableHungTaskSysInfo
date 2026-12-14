@@ -1,0 +1,12 @@
+#!/bin/bash
+# Copyright 2026 The ChromiumOS Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Enable mem,blocked_tasks in hung_task_sys_info on test images.
+# Processed early in boot by `sysctl -q --system` (unknown keys on older
+# kernels are silently ignored).
+mkdir -p "${ROOT_FS_DIR}/etc/sysctl.d"
+cat <<'SYSCTL_EOF' > "${ROOT_FS_DIR}/etc/sysctl.d/99-hung-task-sys-info.conf"
+kernel.hung_task_sys_info = mem,blocked_tasks
+SYSCTL_EOF
