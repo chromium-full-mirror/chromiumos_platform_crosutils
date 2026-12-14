@@ -45,6 +45,8 @@ DEFINE_string public "kernel_subkey.vbpubk" \
 DEFINE_string boot_args "noinitrd" \
   "Additional boot arguments to pass to the commandline (Default: noinitrd)"
 # If provided, will automatically add verified boot arguments.
+DEFINE_string dm_table "" \
+  "Optional precomputed dm-verity table for the rootfs."
 DEFINE_string rootfs_image "" \
   "Optional path to the rootfs device or image.(Default: \"\")"
 DEFINE_string rootfs_image_size "" \
@@ -127,9 +129,11 @@ get_base_root() {
 
 base_root=$(get_base_root)
 
-device_mapper_args=
+table=
 # Even with a rootfs_image, root= is not changed unless specified.
-if [[ -n "${FLAGS_rootfs_image}" && -n "${FLAGS_rootfs_hash}" ]]; then
+if [[ -n "${FLAGS_dm_table}" ]]; then
+  table="${FLAGS_dm_table}"
+elif [[ -n "${FLAGS_rootfs_image}" && -n "${FLAGS_rootfs_hash}" ]]; then
   # Gets the number of blocks. 4096 byte blocks _are_ expected.
   if [[ -n "${FLAGS_rootfs_image_size}" ]]; then
     root_fs_size=${FLAGS_rootfs_image_size}
@@ -196,6 +200,10 @@ with --rootfs_image_size."
   if [[ -f "${FLAGS_rootfs_hash}" ]]; then
     sudo chmod a+r "${FLAGS_rootfs_hash}"
   fi
+fi
+
+device_mapper_args=
+if [[ -n "${table}" ]]; then
   # Don't claim the root device unless verity is enabled.
   # Doing so will claim /dev/sdDP out from under the system.
   if [[ ${FLAGS_enable_rootfs_verification} -eq ${FLAGS_TRUE} ]]; then

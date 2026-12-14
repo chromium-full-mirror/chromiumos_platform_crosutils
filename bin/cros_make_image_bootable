@@ -173,12 +173,11 @@ check_kernel_size() {
 
 build_img() {
   local image_name="$1"
-  local root_dev="$2"
-  local root_dev_size="$3"
-  local keyblock="$4"
-  local private="$5"
-  local public="$6"
-  local vblock=${7:-""}
+  local dm_table="$2"
+  local keyblock="$3"
+  local private="$4"
+  local public="$5"
+  local vblock=${6:-""}
   local extra_arguments=()
 
   if [[ "${FLAGS_enable_rootfs_verification}" -eq "${FLAGS_TRUE}" ]]; then
@@ -207,11 +206,6 @@ build_img() {
   # instead to reduce its size.
   lsb_hash_base64=$(echo "${lsb_hash_raw}" | xxd -r -p | base64)
 
-  verity_hash_alg=${FLAGS_verity_algorithm}
-  if [[ -z "${verity_hash_alg}" ]]; then
-    verity_hash_alg=$(get_verity_hash_algo)
-  fi
-
   "${SCRIPTS_DIR}"/build_kernel_image.sh \
     --board="${FLAGS_board}" \
     --arch="${FLAGS_arch}" \
@@ -220,13 +214,9 @@ build_img() {
     --working_dir="${FLAGS_output_dir}" \
     --boot_args="${FLAGS_boot_args}" \
     --keep_work \
-    --rootfs_image="${root_dev}" \
-    --rootfs_image_size="${root_dev_size}" \
-    --rootfs_hash="${FLAGS_rootfs_hash}" \
-    --verity_hash_alg="${verity_hash_alg}" \
+    --dm_table="${dm_table}" \
     --verity_max_ios="${FLAGS_verity_max_ios}" \
     --verity_error_behavior="${FLAGS_verity_error_behavior}" \
-    --verity_salt="${FLAGS_verity_salt}" \
     --keys_dir="${FLAGS_keys_dir}" \
     --keyblock="${keyblock}" \
     --private="${private}" \
@@ -320,17 +310,33 @@ make_image_bootable() {
   rootfs_fs_size=$(get_filesystem_size "${FLAGS_image_type}" \
     "${partition_num_root_a}")
 
+  # Generate rootfs.hash once and reuse its dm-verity table for both kernels.
+  local verity_hash_alg="${FLAGS_verity_algorithm}"
+  if [[ -z "${verity_hash_alg}" ]]; then
+    verity_hash_alg=$(get_verity_hash_algo)
+  fi
+  info "Generating root fs hash tree (salt '${FLAGS_verity_salt}')."
+  # Pre-create the file so verity keeps user ownership and avoids sudo chmod.
+  touch "${FLAGS_rootfs_hash}"
+  local dm_table
+  dm_table=$(sudo verity --mode=create \
+                         --alg="${verity_hash_alg}" \
+                         --payload="${root_dev}" \
+                         --payload_blocks="$((rootfs_fs_size / 4096))" \
+                         --hashtree="${FLAGS_rootfs_hash}" \
+                         --salt="${FLAGS_verity_salt}")
+
   # Usually we need to ensure that there will always be a regular kernel on
   # recovery and non-recovery images. But for factory shim, we need to
   # support 2 kernels signed with different recovery key. b/269192903
   local kern_a_image="vmlinuz.image"
-  build_img "${kern_a_image}" "${root_dev}" "${rootfs_fs_size}" \
+  build_img "${kern_a_image}" "${dm_table}" \
       "${keyblock}" "recovery_kernel_data_key.vbprivk" "recovery_key.vbpubk"
   local kern_b_image="vmlinuz_b.image"
   if [[ "${FLAGS_image_type}" == "factory_install" ]]; then
     kern_b_image="vmlinuz.image"
   else
-    build_img "${kern_b_image}" "${root_dev}" "${rootfs_fs_size}" \
+    build_img "${kern_b_image}" "${dm_table}" \
               "kernel.keyblock" "kernel_data_key.vbprivk" \
               "kernel_subkey.vbpubk" "vmlinuz_hd.vblock"
   fi
