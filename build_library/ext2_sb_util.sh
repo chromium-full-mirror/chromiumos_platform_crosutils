@@ -34,12 +34,10 @@ disable_rw_mount() {
   is_ext2_rw_mount_enabled "${rootfs}" "${offset}" || return 0
 
   make_block_device_rw "${rootfs}"
+  # Flush only the modified file or block device (crbug.com/954188).
   printf '\377' |
     sudo dd of="${rootfs}" seek=$((offset + ro_compat_offset)) \
-      conv=notrunc count=1 bs=1 status=none
-  # Force all of the file writes to complete, in case it's necessary for
-  # crbug.com/954188
-  sync
+      conv=notrunc,fsync count=1 bs=1 status=none
 }
 
 enable_rw_mount() {
@@ -50,12 +48,10 @@ enable_rw_mount() {
   is_ext2_rw_mount_enabled "${rootfs}" "${offset}" && return 0
 
   make_block_device_rw "${rootfs}"
+  # Flush only the modified file or block device (crbug.com/954188).
   printf '\000' |
     sudo dd of="${rootfs}" seek=$((offset + ro_compat_offset)) \
-      conv=notrunc count=1 bs=1 status=none
-  # Force all of the file writes to complete, in case it's necessary for
-  # crbug.com/954188
-  sync
+      conv=notrunc,fsync count=1 bs=1 status=none
 }
 
 is_ext2_rw_mount_enabled() {
